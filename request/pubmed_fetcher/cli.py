@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .config import load_config_from_env
 from .fetcher import PubMedMetadataFetcher
-from .queries import WILDLIFE_VIRUS_SEARCH_QUERY, build_date_range_query
+from .queries import EXAMPLE_SEARCH_QUERY, build_date_range_query
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -19,12 +19,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--query",
-        help="PubMed 检索式。与 --preset wildlife_virus 二选一。",
+        help="PubMed 检索式。与 --preset example 二选一。",
     )
     parser.add_argument(
         "--preset",
-        choices=["wildlife_virus"],
-        help="使用内置检索式预设。",
+        choices=["example"],
+        help="使用内置示例检索式。正式使用时请改成自己的检索式。",
     )
     parser.add_argument("--date-from", type=int, help="发表年份下限（PDAT）。")
     parser.add_argument("--date-to", type=int, help="发表年份上限（PDAT）。")
@@ -81,10 +81,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.query:
         query = args.query
-    elif args.preset == "wildlife_virus":
-        query = WILDLIFE_VIRUS_SEARCH_QUERY
+    elif args.preset == "example":
+        query = EXAMPLE_SEARCH_QUERY
     else:
-        parser.error("请指定 --query 或 --preset wildlife_virus。")
+        parser.error("请指定 --query 或 --preset example。")
 
     if args.date_from is not None or args.date_to is not None:
         query = build_date_range_query(

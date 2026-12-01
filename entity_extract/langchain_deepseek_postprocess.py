@@ -30,52 +30,38 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 
-DEFAULT_PROMPT ="""你是一个专业的病毒学专家与知识图谱架构师。当前任务是从论文文本中抽取野生动物病毒的监测、检测与感染记录（wildlife virus surveillance and infection records）及其相关实体。
-请阅读输入的论文结构化文本。所有实体键值（如 virus, host, location, disease 等）必须统一规范化为标准英文或拉丁学名；只有 evidence 字段必须 100% 保留原文语言和原始表述。若文中未提及某项，请直接在 JSON 中删除该字段的键值对，绝对不要填写任何形式的占位符。
+DEFAULT_PROMPT ="""你是一个文献信息抽取助手。当前任务是从论文文本中抽取研究问题、方法和主要发现。下面的字段只是通用模板，换题目时请用 --prompt-file 替换本提示词，并同步调整合并字段。
+请阅读输入的论文结构化文本。专有名词沿用文中的标准英文表述；只有 evidence 字段必须保留原文语言和原始表述。若文中未提及某项，请直接在 JSON 中删除该字段的键值对，绝对不要填写任何形式的占位符。
 
 请先做极简分析（1-3 句即可），然后立即输出一个严格的 JSON 对象。绝对不要输出 Markdown 代码块标记（如 ```json），不要在 JSON 后追加任何解释。
 
 【第一部分：提取范围与研判逻辑】
-1. 核心目标：顶层字段表示当前片段的实体全集摘要；`events` 数组提取独立的病毒检测或感染记录。每条记录至少需围绕 `virus`, `host`, `location`, `year` 组织。
-2. 记录界定：提取文中明确报告的病毒检测、感染、流行率调查或病毒组发现，包括同一宿主物种内部的感染。一条记录必须同时能对应到具体病毒和具体宿主。没有宿主关联的方法学描述、单纯的基因组注释或数据库综述不要提取。
-3. 排除体外噪音：排除基于细胞株或体外系统的 in vitro 感染实验（例如 BHK-21, Vero, HEK293, MDCK, C6/36, cell line, cultured cells 等）。只提取真实动物、人类或自然宿主个体层面的感染或检测记录。
-4. 排除阴性结果：必须仔细识别上下文中的否定词（如 no, not, absence of, failed to 等）。如果原文明确指出“未检测到病毒”，这属于阴性研究结果，绝对禁止将其提取为记录。
-5. 证据孤立原则：仅保留当前片段有直接证据支持的记录。不要脑补，不要把不同地点/年份/宿主的记录强行捏合成一条。
+1. 核心目标：顶层字段概括当前片段；`events` 数组列出可以分开陈述的发现。每条发现至少包含 `topic` 和 `key_finding`。
+2. 记录界定：只提取正文明确写出的研究目的、方法、材料或数据、以及结果。背景介绍、未来展望和没有结果支撑的推测不要单独成条。
+3. 排除阴性或未完成的结果：如果原文明确写了未发现、未观察到、实验失败或数据不足，不要把它写成一条正面发现。
+4. 证据孤立原则：只保留当前片段有直接原文支持的内容。不要脑补，不要把不同方法或不同结果捏成一条。
 
 【第二部分：格式规范与防幻觉红线】
-6. 占位符绝对禁令（致命红线）：绝对禁止输出任何表示“未知”、“未提及”或“不适用”的占位符（包括但不限于 "Not specified", "Not Reported", "N/A", "None", "Unknown", "Unclear" 等）。只要原文没有明确提供该字段的信息，必须彻底删除该键值对（Key-Value）！
-7. 地点高分辨率要求：`location` 必须提取到尽可能详细的最细粒度（包含省/州、城市、村庄或具体的地理特征描述，如 "two islands in the subtropical zone, Japan"）。绝不能仅泛泛输出国家名，除非原文真的只写了国家。
-8. 数据类型强制锁定：所有输出的值必须是字符串（String）或字符串组成的数组/对象。尤其是 `year` 字段，即使是单个年份，也必须加上双引号输出为字符串（如 "2004"），绝对不能输出为整数（Integer）或浮点数。
-9. 参考文献屏蔽：严禁从 References / Bibliography / Literature cited / 参考文献列表中提取事件。若文本片段看似论文标题、书目信息或引用列表，请直接忽略。
+5. 占位符绝对禁令：绝对禁止输出任何表示“未知”、“未提及”或“不适用”的占位符（包括但不限于 "Not specified", "Not Reported", "N/A", "None", "Unknown", "Unclear" 等）。只要原文没有明确提供该字段的信息，必须彻底删除该键值对。
+6. 数据类型强制锁定：所有输出的值必须是字符串，或由字符串组成的数组。`year` 即使是单个年份，也必须写成字符串（如 "2004"），不能写成整数。
+7. 参考文献屏蔽：不要从 References、Bibliography、Literature cited 或参考文献列表中提取内容。书目、引用条目直接忽略。
 
 【JSON 结构】
 {
-  "virus": "病毒英文全称或缩写",
-  "pathogenic_protein": "与致病机制、宿主受体结合、毒力或突变相关的关键病毒蛋白",
-  "host_protein": "宿主受体、宿主结合蛋白或宿主分子靶点，如 ACE2, DPP4, transferrin receptor",
-  "host": "宿主物种英文名（优选拉丁学名）",
-  "associate_disease": "相关疾病英文名",
-  "symptoms": "宿主症状英文原文；仅当文中明确无症状时填写 Asymptomatic",
-  "location": "尽可能详细的具体地理位置（省/市/特征描述）",
-  "year": "具体年份或时间范围（必须是字符串）",
-  "study_context": "研究情境，如 surveillance, prevalence survey, pathogen discovery, case investigation, virome sequencing",
-  "treatment_and_vaccine": "治疗、干预或疫苗",
-  "methods": "研究/检测方法英文",
+  "topic": "研究主题",
+  "objective": "研究目的",
+  "methods": "方法",
+  "materials": "数据、材料或研究对象",
+  "key_finding": "主要发现",
+  "year": "研究涉及的年份或时间范围（必须是字符串）",
   "evidence": "支撑顶层摘要的关键原文。若包含 LaTeX 反斜杠（如 \\alpha），必须写成 JSON 合法形式（如 \\\\alpha）",
   "events": [
     {
-      "virus": "事件中的病毒",
-      "host": "事件中的宿主",
-      "host_protein": "事件中的宿主受体/宿主蛋白",
-      "location": "事件地点",
-      "year": "事件年份/时间",
-      "study_context": "该记录对应的研究情境",
-      "associate_disease": "事件相关疾病",
-      "symptoms": "事件相关症状",
-      "pathogenic_protein": "事件相关病毒蛋白",
-      "treatment_and_vaccine": "事件相关干预",
-      "methods": "事件相关方法",
-      "evidence": "支撑该事件的关键原文"
+      "topic": "该条发现的主题",
+      "methods": "该条发现使用的方法",
+      "key_finding": "该条发现的结果",
+      "year": "该条发现涉及的时间",
+      "evidence": "支撑该条发现的关键原文"
     }
   ]
 }
@@ -715,11 +701,11 @@ def extract_events(chunk_result: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def event_identity(event: Dict[str, Any]) -> Tuple[str, str, str]:
-    """使用 病毒 + 宿主 + 地点 作为事件唯一身份证。"""
+    """使用主题、方法和主要发现作为一条记录的标识。"""
     return (
-        normalize_for_dedup(str(event.get("virus", "")).strip()).lower(),
-        normalize_for_dedup(str(event.get("host", "")).strip()).lower(),
-        normalize_for_dedup(str(event.get("location", "")).strip()).lower(),
+        normalize_for_dedup(str(event.get("topic", "")).strip()).lower(),
+        normalize_for_dedup(str(event.get("methods", "")).strip()).lower(),
+        normalize_for_dedup(str(event.get("key_finding", "")).strip()).lower(),
     )
 
 
@@ -804,17 +790,12 @@ def merge_chunk_results(chunk_results: List[Dict]) -> Dict:
 
     # evidence 使用拼接策略（保留完整引文上下文），其余字段去重合并
     DEDUP_FIELDS = [
-        "virus",
-        "pathogenic_protein",
-        "host_protein",
-        "host",
-        "associate_disease",
-        "symptoms",
-        "location",
-        "year",
-        "study_context",
-        "treatment_and_vaccine",
+        "topic",
+        "objective",
         "methods",
+        "materials",
+        "key_finding",
+        "year",
     ]
     CONCAT_FIELDS = ["evidence"]
     ALL_TARGET_FIELDS = DEDUP_FIELDS + CONCAT_FIELDS + ["events"]
@@ -1083,13 +1064,11 @@ def build_cached_chunk_prompt(prompt: str) -> str:
         + "\n- 请结合标题和摘要理解当前文本，但若与当前片段直接证据冲突，以当前片段为准。"
         + "\n- 每次仅输出一个严格 JSON 对象。"
         + "\n- 不要把分块编号、切片顺序等元信息写入任何实体字段。"
-        + "\n- `events` 中每条事件都应尽量围绕 virus, host, location, year 组织。"
-        + "\n- 只有在论文明确说明宿主无症状时，才能填写 Asymptomatic。"
+        + "\n- `events` 中每条记录都应包含 topic 和 key_finding。"
         + "\n- 若某字段在文本中未提及，请直接省略该键，不要填写 Not Reported 或任何占位符。"
         + "\n- 所有输出值必须是字符串；尤其 year 必须写成 \"2004\"，不能写成 2004。"
-        + "\n- 非英文文本中的实体必须规范化为英文或拉丁学名；只有 evidence 保留原文语言。"
-        + "\n- 排除 BHK-21、Vero、HEK293、MDCK、C6/36 等细胞株或体外感染实验；只保留真实动物或人类个体上的病毒检测或感染记录。"
-        + "\n- 严禁从参考文献列表、论文标题列表或 citation 条目中抽取事件。"
+        + "\n- 专有名词沿用文中的标准英文表述；只有 evidence 保留原文语言。"
+        + "\n- 严禁从参考文献列表、论文标题列表或 citation 条目中抽取内容。"
     )
 
 

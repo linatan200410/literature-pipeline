@@ -12,7 +12,7 @@
     # 自定义检索式
     python "import requests-final.py" --query "your keywords" -o metadata.csv
 
-    # 或使用内置 preset（野生动物病毒示例，跨领域请改用 --query）
+    # 或使用内置示例检索式；正式题目请改用 --query
     python -m pubmed_fetcher --query "..." -o metadata.csv
 """
 
@@ -28,7 +28,7 @@ if str(_REQUEST_DIR) not in sys.path:
     sys.path.insert(0, str(_REQUEST_DIR))
 
 from pubmed_fetcher import (  # noqa: E402
-    WILDLIFE_VIRUS_SEARCH_QUERY,
+    EXAMPLE_SEARCH_QUERY,
     FetchConfig,
     PubMedMetadataFetcher,
     build_date_range_query,
@@ -38,11 +38,11 @@ from pubmed_fetcher import (  # noqa: E402
     parse_pubmed_xml,
 )
 
-SEARCH_QUERY = WILDLIFE_VIRUS_SEARCH_QUERY
+SEARCH_QUERY = EXAMPLE_SEARCH_QUERY
 
 __all__ = [
     "SEARCH_QUERY",
-    "WILDLIFE_VIRUS_SEARCH_QUERY",
+    "EXAMPLE_SEARCH_QUERY",
     "FetchConfig",
     "PubMedMetadataFetcher",
     "build_date_range_query",
@@ -66,7 +66,7 @@ if __name__ == "__main__":
     )
     fetcher = PubMedMetadataFetcher(config)
     query = build_date_range_query(
-        os.environ.get("PUBMED_QUERY", "wildlife virus"),
+        os.environ.get("PUBMED_QUERY", "machine learning"),
         date_from=int(os.environ.get("PUBMED_DATE_FROM", "1800")),
         date_to=int(os.environ.get("PUBMED_DATE_TO", "2026")),
     )

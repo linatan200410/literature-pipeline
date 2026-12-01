@@ -1,6 +1,6 @@
 # 文献处理流水线
 
-从 PubMed 关键词拿到文献元数据，再下载全文，最后用大模型抽出结构化记录。默认检索式和抽取提示词面向野生动物病毒的监测、检测与感染；换题目时改检索式和 prompt 即可。
+从 PubMed 关键词拿到文献元数据，再下载全文，最后用大模型抽出结构化记录。仓库里的检索式和提示词只是通用示例；换题目时改检索式和 prompt。
 
 四步是串行的，后一步吃前一步的文件：
 
@@ -42,32 +42,31 @@ export TDM_API_TOKEN=""         # 只在出版商 TDM 下载时需要
 
 ### 1. 检索并导出元数据
 
-默认预设 `--preset wildlife_virus` 要求标题或摘要里同时出现三类词：
+默认预设 `--preset example` 只用来演示布尔检索，主题是机器学习综述，与具体研究无关。标题或摘要需要同时出现下面两组词：
 
-| 组 | 主题词 |
+| 组 | 示例词 |
 |---|---|
-| 宿主 | wildlife、wild animal、feral animal、sylvatic、bat、rodent、primate、marsupial、carnivore、mustelid、lagomorph、ungulate |
-| 病毒 | virus、viral、virome |
-| 研究类型 | surveillance、infection、detection、prevalence、pathogen discovery、diversity |
+| 方法 | machine learning、deep learning、artificial intelligence |
+| 文献类型 | review、survey、benchmark |
 
 先看命中数，再限制篇数下载：
 
 ```bash
 cd request
 python -m pubmed_fetcher \
-  --preset wildlife_virus \
+  --preset example \
   --date-from 2023 --date-to 2024 \
   --count-only
 
 python -m pubmed_fetcher \
-  --preset wildlife_virus \
+  --preset example \
   --date-from 2023 --date-to 2024 \
   --max-records 20 \
   -o ../metadata.csv
 cd ..
 ```
 
-`metadata.csv` 的列是 `PMID`、`Title`、`Authors`、`Affiliations`、`Journal`、`PubDate`、`DOI`、`Abstract`、`URL`。检索式写在 `request/pubmed_fetcher/queries.py` 的 `WILDLIFE_VIRUS_SEARCH_QUERY`。
+`metadata.csv` 的列是 `PMID`、`Title`、`Authors`、`Affiliations`、`Journal`、`PubDate`、`DOI`、`Abstract`、`URL`。示例检索式写在 `request/pubmed_fetcher/queries.py` 的 `EXAMPLE_SEARCH_QUERY`。正式跑自己的题目时用 `--query`，或改这个常量。
 
 ### 2. 下载全文
 
@@ -101,7 +100,7 @@ cd ..
 
 ### 4. 抽取结构化记录
 
-默认提示词抽取野生动物病毒的监测、检测与感染记录，不把跨物种溢出当作任务。每条记录围绕 `virus`、`host`、`location`、`year`。`study_context` 用 surveillance、prevalence survey、pathogen discovery、case investigation、virome sequencing 这类研究情境。
+默认提示词抽取研究问题、方法和主要发现，字段是 `topic`、`objective`、`methods`、`materials`、`key_finding`、`year`、`evidence`。这是通用模板。自己的题目用 `--prompt-file` 换提示词，并按新字段调整 `DEDUP_FIELDS`。
 
 输入目录里要有 Markdown（MinerU 的输出），或带顶层 `<title>`、`<abstract>`、`<body_text>` 的 XML。
 
@@ -126,20 +125,20 @@ cd ..
 ```bash
 cd request
 python -m pubmed_fetcher \
-  --query '(pangolin*[Title/Abstract]) AND (virus[Title/Abstract])' \
+  --query '("transfer learning"[Title/Abstract]) AND (review[Title/Abstract])' \
   --date-from 2020 --date-to 2026 \
   --max-records 100 \
   -o ../metadata.csv
 ```
 
-长期使用的检索式，编辑 `request/pubmed_fetcher/queries.py` 里对应的那一组。新词加引号（单词可不加），用 `OR` 连接，并带上 `[Title/Abstract]`。例如往宿主组加穿山甲，往研究类型组加血清学：
+长期使用的检索式，编辑 `request/pubmed_fetcher/queries.py` 里的 `EXAMPLE_SEARCH_QUERY`，或直接在命令行用 `--query`。新词按 PubMed 语法写进对应括号，词组加引号，用 `OR` 连接，并带上 `[Title/Abstract]`：
 
 ```text
-pangolin*[Title/Abstract] OR
-"serological survey"[Title/Abstract] OR
+"transfer learning"[Title/Abstract] OR
+benchmark[Title/Abstract] OR
 ```
 
-改完后用 `--preset wildlife_virus` 运行。`--query` 不会读取这个文件。
+`--preset example` 只读取文件里的示例检索式。`--query` 不会读取这个文件。
 
 PubMed 一次检索最多返回前 10000 条。命中更多时，用 `--date-from` 和 `--date-to` 按年份切开，分别导出再合并。
 
@@ -152,9 +151,9 @@ PubMed 一次检索最多返回前 10000 条。命中更多时，用 `--date-fro
 | 搜哪些文献 | `--query`，或 `queries.py` 里的预设 |
 | 模型抽什么 | `--prompt-file your_prompt.txt` |
 | 分块结果如何合并 | `entity_extract/langchain_deepseek_postprocess.py` 里的 `DEDUP_FIELDS` |
-| 怎样判断两条事件是同一条 | 同文件的 `event_identity()`，现在用病毒、宿主、地点 |
+| 怎样判断两条发现是同一条 | 同文件的 `event_identity()`，现在用主题、方法、主要发现 |
 
-默认 prompt 抽取的是野生动物病毒的检测与感染记录，字段包括 `virus`、`host`、`location`、`year`、`study_context`、`evidence`，以及 `events` 数组。只换 prompt、不改合并字段时，新字段不会按这些规则合并。
+默认 prompt 抽取研究问题、方法和主要发现，字段包括 `topic`、`objective`、`methods`、`materials`、`key_finding`、`year`、`evidence`，以及 `events` 数组。只换 prompt、不改合并字段时，新字段不会按这些规则合并。
 
 ## 各步的输入和输出
 
@@ -185,7 +184,7 @@ PubMed 一次检索最多返回前 10000 条。命中更多时，用 `--date-fro
 
 | 参数 | 作用 |
 |---|---|
-| `--prompt-file` | 用自己的提示词替换默认的病毒监测与感染记录提示词 |
+| `--prompt-file` | 用自己的提示词替换默认的通用抽取模板 |
 | `--max-files` | 只抽这么多篇，适合试跑 |
 | `--skip-existing` | 按输出文件里已有的 `doc_id` 跳过 |
 | `--workers` | 并发请求数，默认 4 |

@@ -1,37 +1,18 @@
-"""常用 PubMed 检索式预设。"""
+"""示例 PubMed 检索式。正式题目请替换 EXAMPLE_SEARCH_QUERY 或使用 --query。"""
 
 from __future__ import annotations
 
-WILDLIFE_VIRUS_SEARCH_QUERY = r"""(
+EXAMPLE_SEARCH_QUERY = r"""(
     (
-        wildlife[Title/Abstract] OR
-        "wild animal"[Title/Abstract] OR
-        "feral animal"[Title/Abstract] OR
-        sylvatic[Title/Abstract] OR
-        bat*[Title/Abstract] OR
-        chiroptera[Title/Abstract] OR
-        rodent*[Title/Abstract] OR
-        primate*[Title/Abstract] OR
-        marsupial*[Title/Abstract] OR
-        carnivore*[Title/Abstract] OR
-        mustelid*[Title/Abstract] OR
-        lagomorph*[Title/Abstract] OR
-        ungulate*[Title/Abstract]
+        "machine learning"[Title/Abstract] OR
+        "deep learning"[Title/Abstract] OR
+        "artificial intelligence"[Title/Abstract]
     )
     AND
     (
-        virus[Title/Abstract] OR
-        viral[Title/Abstract] OR
-        virome[Title/Abstract]
-    )
-    AND
-    (
-        surveillance[Title/Abstract] OR
-        infection[Title/Abstract] OR
-        detection[Title/Abstract] OR
-        prevalence[Title/Abstract] OR
-        "pathogen discovery"[Title/Abstract] OR
-        diversity[Title/Abstract]
+        review[Title/Abstract] OR
+        survey[Title/Abstract] OR
+        benchmark[Title/Abstract]
     )
 )"""
 
@@ -45,7 +26,7 @@ def build_date_range_query(
     """
     为检索式附加 PubMed 发表日期范围（PDAT）。
 
-    示例: build_date_range_query("wildlife virus", date_from=2015, date_to=2020)
+    示例: build_date_range_query("machine learning", date_from=2015, date_to=2020)
     """
     if date_from is None and date_to is None:
         return query
