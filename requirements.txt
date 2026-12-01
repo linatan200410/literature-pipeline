@@ -1,0 +1,23 @@
+# pipeline 汇总依赖
+# 安装: pip install -r requirements.txt
+# MinerU 为可选步骤: pip install magic-pdf
+
+# --- request: PubMed 元数据 ---
+biopython>=1.81
+pandas>=1.5.0
+tqdm>=4.64.0
+
+# --- download: 全文获取 ---
+requests>=2.28.0
+urllib3>=1.26.0
+beautifulsoup4>=4.11.0
+lxml>=4.9.0
+
+# --- entity_extract: LLM 抽取 ---
+langchain-openai>=0.1.0
+langchain-text-splitters>=0.2.0
+python-dotenv>=1.0.0
+
+# --- 可选 ---
+# magic-pdf          # mineru CLI，PDF 解析阶段
+# jq                 # 查看 JSON 统计（shell 工具，非 pip）
