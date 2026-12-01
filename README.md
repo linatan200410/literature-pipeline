@@ -42,26 +42,32 @@ export TDM_API_TOKEN=""         # 只在出版商 TDM 下载时需要
 
 ### 1. 检索并导出元数据
 
+默认预设 `--preset wildlife_virus` 要求标题或摘要里同时出现三类词：
+
+| 组 | 主题词 |
+|---|---|
+| 宿主 | wildlife、wild animal、feral animal、sylvatic、bat、rodent、primate、marsupial、carnivore、mustelid、lagomorph、ungulate |
+| 病毒 | virus、viral、virome |
+| 研究类型 | surveillance、infection、detection、prevalence、pathogen discovery、diversity |
+
 先看命中数，再限制篇数下载：
 
 ```bash
 cd request
 python -m pubmed_fetcher \
-  --query '"wildlife virus"[Title/Abstract]' \
+  --preset wildlife_virus \
   --date-from 2023 --date-to 2024 \
   --count-only
 
 python -m pubmed_fetcher \
-  --query '"wildlife virus"[Title/Abstract]' \
+  --preset wildlife_virus \
   --date-from 2023 --date-to 2024 \
   --max-records 20 \
   -o ../metadata.csv
 cd ..
 ```
 
-`metadata.csv` 的列是 `PMID`、`Title`、`Authors`、`Affiliations`、`Journal`、`PubDate`、`DOI`、`Abstract`、`URL`。
-
-使用仓库里的野生动物病毒检索式时，把 `--query` 换成 `--preset wildlife_virus`。检索式写在 `request/pubmed_fetcher/queries.py` 的 `WILDLIFE_VIRUS_SEARCH_QUERY`。
+`metadata.csv` 的列是 `PMID`、`Title`、`Authors`、`Affiliations`、`Journal`、`PubDate`、`DOI`、`Abstract`、`URL`。检索式写在 `request/pubmed_fetcher/queries.py` 的 `WILDLIFE_VIRUS_SEARCH_QUERY`。
 
 ### 2. 下载全文
 
@@ -95,6 +101,8 @@ cd ..
 
 ### 4. 抽取结构化记录
 
+默认提示词抽取野生动物病毒的监测、检测与感染记录，不把跨物种溢出当作任务。每条记录围绕 `virus`、`host`、`location`、`year`。`study_context` 用 surveillance、prevalence survey、pathogen discovery、case investigation、virome sequencing 这类研究情境。
+
 输入目录里要有 Markdown（MinerU 的输出），或带顶层 `<title>`、`<abstract>`、`<body_text>` 的 XML。
 
 ```bash
@@ -124,11 +132,11 @@ python -m pubmed_fetcher \
   -o ../metadata.csv
 ```
 
-长期使用的检索式，编辑 `request/pubmed_fetcher/queries.py`。新词加进对应括号，词组加引号，组内用 `OR` 连接，并带上 `[Title/Abstract]`：
+长期使用的检索式，编辑 `request/pubmed_fetcher/queries.py` 里对应的那一组。新词加引号（单词可不加），用 `OR` 连接，并带上 `[Title/Abstract]`。例如往宿主组加穿山甲，往研究类型组加血清学：
 
 ```text
 pangolin*[Title/Abstract] OR
-civet*[Title/Abstract] OR
+"serological survey"[Title/Abstract] OR
 ```
 
 改完后用 `--preset wildlife_virus` 运行。`--query` 不会读取这个文件。
