@@ -4,15 +4,6 @@ from __future__ import annotations
 
 WILDLIFE_VIRUS_SEARCH_QUERY = r"""(
     (
-    "viral spillover"[Title/Abstract] OR
-    spillover[Title/Abstract] OR
-    "cross-species transmission"[Title/Abstract] OR
-    "host jump"[Title/Abstract] OR
-    "zoonotic transmission"[Title/Abstract]
-)
-OR
-(
-    (
         wildlife[Title/Abstract] OR
         "wild animal"[Title/Abstract] OR
         "feral animal"[Title/Abstract] OR
@@ -31,19 +22,17 @@ OR
     (
         virus[Title/Abstract] OR
         viral[Title/Abstract] OR
-        zoonotic[Title/Abstract] OR
-        reservoir[Title/Abstract] OR
-        "emerging infectious disease"[Title/Abstract]
+        virome[Title/Abstract]
     )
     AND
     (
-        spillover[Title/Abstract] OR
-        transmission[Title/Abstract] OR
-        emergence[Title/Abstract] OR
-        "host jump"[Title/Abstract] OR
-        "cross-species"[Title/Abstract]
+        surveillance[Title/Abstract] OR
+        infection[Title/Abstract] OR
+        detection[Title/Abstract] OR
+        prevalence[Title/Abstract] OR
+        "pathogen discovery"[Title/Abstract] OR
+        diversity[Title/Abstract]
     )
-)
 )"""
 
 

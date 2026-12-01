@@ -30,17 +30,17 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 
-DEFAULT_PROMPT ="""你是一个专业的计算流行病学家、病毒学专家与知识图谱架构师。当前任务是从论文文本中抽取“真实生物个体层面的跨物种溢出事件（Cross-species Spillover Events）”及其相关实体。
+DEFAULT_PROMPT ="""你是一个专业的病毒学专家与知识图谱架构师。当前任务是从论文文本中抽取野生动物病毒的监测、检测与感染记录（wildlife virus surveillance and infection records）及其相关实体。
 请阅读输入的论文结构化文本。所有实体键值（如 virus, host, location, disease 等）必须统一规范化为标准英文或拉丁学名；只有 evidence 字段必须 100% 保留原文语言和原始表述。若文中未提及某项，请直接在 JSON 中删除该字段的键值对，绝对不要填写任何形式的占位符。
 
 请先做极简分析（1-3 句即可），然后立即输出一个严格的 JSON 对象。绝对不要输出 Markdown 代码块标记（如 ```json），不要在 JSON 后追加任何解释。
 
 【第一部分：提取范围与研判逻辑】
-1. 核心目标：顶层字段表示当前片段的实体全集摘要；`events` 数组提取独立的跨物种溢出事件。事件至少需围绕 `virus`, `host`, `location`, `year` 组织。
-2. 跨物种界定：仅提取真实的跨物种跳跃或溢出。坚决排除已知宿主群体的“常规种内流行病（Endemic/Intra-species transmission）”（例如：单纯的牛群感染牛病毒、猪群感染猪病毒），除非有直接证据表明其属于跨物种暴露。
-3. 排除体外噪音：排除基于细胞株或体外系统的 in vitro 感染实验（例如 BHK-21, Vero, HEK293, MDCK, C6/36, cell line, cultured cells 等）。只提取真实动物、人类或自然宿主个体层面的感染、暴露或检测事件。
-4. 排除阴性结果：必须仔细识别上下文中的否定词（如 no, not, absence of, failed to 等）。如果原文明确指出“未检测到病毒”、“没有观察到跨物种传播”，这属于阴性研究结果，绝对禁止将其提取为事件！
-5. 证据孤立原则：仅保留当前片段有直接证据支持的事件。不要脑补，不要把不同地点/年份/宿主的事件强行捏合成一条。
+1. 核心目标：顶层字段表示当前片段的实体全集摘要；`events` 数组提取独立的病毒检测或感染记录。每条记录至少需围绕 `virus`, `host`, `location`, `year` 组织。
+2. 记录界定：提取文中明确报告的病毒检测、感染、流行率调查或病毒组发现，包括同一宿主物种内部的感染。一条记录必须同时能对应到具体病毒和具体宿主。没有宿主关联的方法学描述、单纯的基因组注释或数据库综述不要提取。
+3. 排除体外噪音：排除基于细胞株或体外系统的 in vitro 感染实验（例如 BHK-21, Vero, HEK293, MDCK, C6/36, cell line, cultured cells 等）。只提取真实动物、人类或自然宿主个体层面的感染或检测记录。
+4. 排除阴性结果：必须仔细识别上下文中的否定词（如 no, not, absence of, failed to 等）。如果原文明确指出“未检测到病毒”，这属于阴性研究结果，绝对禁止将其提取为记录。
+5. 证据孤立原则：仅保留当前片段有直接证据支持的记录。不要脑补，不要把不同地点/年份/宿主的记录强行捏合成一条。
 
 【第二部分：格式规范与防幻觉红线】
 6. 占位符绝对禁令（致命红线）：绝对禁止输出任何表示“未知”、“未提及”或“不适用”的占位符（包括但不限于 "Not specified", "Not Reported", "N/A", "None", "Unknown", "Unclear" 等）。只要原文没有明确提供该字段的信息，必须彻底删除该键值对（Key-Value）！
@@ -58,7 +58,7 @@ DEFAULT_PROMPT ="""你是一个专业的计算流行病学家、病毒学专家�
   "symptoms": "宿主症状英文原文；仅当文中明确无症状时填写 Asymptomatic",
   "location": "尽可能详细的具体地理位置（省/市/特征描述）",
   "year": "具体年份或时间范围（必须是字符串）",
-  "spillover_route": "跨物种溢出的主要途径，如 direct contact, vector-borne transmission, food-borne exposure, aerosol, fecal-oral, intermediate host 等",
+  "study_context": "研究情境，如 surveillance, prevalence survey, pathogen discovery, case investigation, virome sequencing",
   "treatment_and_vaccine": "治疗、干预或疫苗",
   "methods": "研究/检测方法英文",
   "evidence": "支撑顶层摘要的关键原文。若包含 LaTeX 反斜杠（如 \\alpha），必须写成 JSON 合法形式（如 \\\\alpha）",
@@ -69,7 +69,7 @@ DEFAULT_PROMPT ="""你是一个专业的计算流行病学家、病毒学专家�
       "host_protein": "事件中的宿主受体/宿主蛋白",
       "location": "事件地点",
       "year": "事件年份/时间",
-      "spillover_route": "事件中的主要溢出途径",
+      "study_context": "该记录对应的研究情境",
       "associate_disease": "事件相关疾病",
       "symptoms": "事件相关症状",
       "pathogenic_protein": "事件相关病毒蛋白",
@@ -812,7 +812,7 @@ def merge_chunk_results(chunk_results: List[Dict]) -> Dict:
         "symptoms",
         "location",
         "year",
-        "spillover_route",
+        "study_context",
         "treatment_and_vaccine",
         "methods",
     ]
@@ -1088,7 +1088,7 @@ def build_cached_chunk_prompt(prompt: str) -> str:
         + "\n- 若某字段在文本中未提及，请直接省略该键，不要填写 Not Reported 或任何占位符。"
         + "\n- 所有输出值必须是字符串；尤其 year 必须写成 \"2004\"，不能写成 2004。"
         + "\n- 非英文文本中的实体必须规范化为英文或拉丁学名；只有 evidence 保留原文语言。"
-        + "\n- 排除 BHK-21、Vero、HEK293、MDCK、C6/36 等细胞株或体外感染实验；只保留真实生物个体跨物种感染事件。"
+        + "\n- 排除 BHK-21、Vero、HEK293、MDCK、C6/36 等细胞株或体外感染实验；只保留真实动物或人类个体上的病毒检测或感染记录。"
         + "\n- 严禁从参考文献列表、论文标题列表或 citation 条目中抽取事件。"
     )
 

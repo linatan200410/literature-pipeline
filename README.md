@@ -1,6 +1,6 @@
 # 文献处理流水线
 
-从 PubMed 关键词拿到文献元数据，再下载全文，最后用大模型抽出结构化记录。默认检索式和抽取提示词面向野生动物病毒的跨物种溢出；换题目时改检索式和 prompt 即可。
+从 PubMed 关键词拿到文献元数据，再下载全文，最后用大模型抽出结构化记录。默认检索式和抽取提示词面向野生动物病毒的监测、检测与感染；换题目时改检索式和 prompt 即可。
 
 四步是串行的，后一步吃前一步的文件：
 
@@ -146,7 +146,7 @@ PubMed 一次检索最多返回前 10000 条。命中更多时，用 `--date-fro
 | 分块结果如何合并 | `entity_extract/langchain_deepseek_postprocess.py` 里的 `DEDUP_FIELDS` |
 | 怎样判断两条事件是同一条 | 同文件的 `event_identity()`，现在用病毒、宿主、地点 |
 
-默认 prompt 抽取的是跨物种溢出事件，字段包括 `virus`、`host`、`location`、`year`、`spillover_route`、`evidence`，以及 `events` 数组。只换 prompt、不改合并字段时，新字段不会按这些规则合并。
+默认 prompt 抽取的是野生动物病毒的检测与感染记录，字段包括 `virus`、`host`、`location`、`year`、`study_context`、`evidence`，以及 `events` 数组。只换 prompt、不改合并字段时，新字段不会按这些规则合并。
 
 ## 各步的输入和输出
 
@@ -177,7 +177,7 @@ PubMed 一次检索最多返回前 10000 条。命中更多时，用 `--date-fro
 
 | 参数 | 作用 |
 |---|---|
-| `--prompt-file` | 用自己的提示词替换默认溢出事件提示词 |
+| `--prompt-file` | 用自己的提示词替换默认的病毒监测与感染记录提示词 |
 | `--max-files` | 只抽这么多篇，适合试跑 |
 | `--skip-existing` | 按输出文件里已有的 `doc_id` 跳过 |
 | `--workers` | 并发请求数，默认 4 |
